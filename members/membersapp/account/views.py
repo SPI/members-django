@@ -527,11 +527,37 @@ def _encrypt_site_response(site, s, version):
         ))
 
 
+def verify_search_signature(request, site):
+    signature = request.headers.get("X-Pgauth-Sig", "")
+
+    try:
+        received = base64.b64decode(signature, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+
+    message = "\n".join((
+        "GET",
+        request.path,
+        request.META.get("QUERY_STRING", "")
+    )).encode("utf-8")
+
+    key = hmac.digest(
+        base64.b64decode(site.cryptkey),
+        digest='sha512',
+    )
+
+    expected = hmac.digest(key, message, "sha512")
+    return hmac.compare_digest(expected, received)
+
+
 @queryparams('s', 'e', 'n', 'u')
 def communityauth_search(request, siteid):
     # Perform a search for users. The response will be encrypted with the site
     # key to prevent abuse, therefor we need the site.
     site = get_object_or_404(CommunityAuthSite, pk=siteid)
+
+    if not verify_search_signature(request, site):
+        return HttpResponse("Unauthorized", status=401)
 
     q = Q(is_active=True)
     if 's' in request.GET and request.GET['s']:

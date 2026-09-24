@@ -38,7 +38,7 @@ import base64
 import json
 import socket
 import hmac
-from urllib.parse import urlencode, parse_qs
+from urllib.parse import urlencode, parse_qs, urlsplit
 import requests
 from Cryptodome.Cipher import AES
 from Cryptodome.Hash import SHA
@@ -306,10 +306,33 @@ def user_search(searchterm=None, userid=None):
     else:
         q = {'s': searchterm}
 
-    r = requests.get(
-        '{0}search/'.format(settings.PGAUTH_REDIRECT),
-        params=q,
+    url = '{}search/?{}'.format(
+        settings.PGAUTH_REDIRECT,
+        urlencode(q),
     )
+
+    parts = urlsplit(url)
+
+    message = "\n".join((
+        "GET",
+        parts.path,
+        parts.query
+    )).encode("utf-8")
+
+    key = hmac.digest(
+        base64.b64decode(settings.PGAUTH_KEY),
+        "sha512",
+    )
+
+    signature = hmac.digest(key, message, "sha512")
+
+    r = requests.get(
+        url,
+        headers={
+            "X-Pgauth-Sig": base64.b64encode(signature).decode("ascii"),
+        }
+    )
+
     if r.status_code != 200:
         return []
 
