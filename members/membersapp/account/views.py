@@ -550,41 +550,6 @@ def verify_search_signature(request, site):
     return hmac.compare_digest(expected, received)
 
 
-@queryparams('s', 'e', 'n', 'u')
-def communityauth_search(request, siteid):
-    # Perform a search for users. The response will be encrypted with the site
-    # key to prevent abuse, therefor we need the site.
-    site = get_object_or_404(CommunityAuthSite, pk=siteid)
-
-    if not verify_search_signature(request, site):
-        return HttpResponse("Unauthorized", status=401)
-
-    q = Q(is_active=True)
-    if 's' in request.GET and request.GET['s']:
-        # General search term, match both name and email
-        q = q & (Q(email__icontains=request.GET['s']) | Q(first_name__icontains=request.GET['s']) | Q(last_name__icontains=request.GET['s']))
-    elif 'e' in request.GET and request.GET['e']:
-        q = q & Q(email__icontains=request.GET['e'])
-    elif 'n' in request.GET and request.GET['n']:
-        q = q & (Q(first_name__icontains=request.GET['n']) | Q(last_name__icontains=request.GET['n']))
-    elif 'u' in request.GET and request.GET['u']:
-        q = q & Q(username=request.GET['u'])
-    else:
-        raise Http404('No search term specified')
-
-    users = User.objects.prefetch_related(Prefetch('secondaryemail_set', queryset=SecondaryEmail.objects.filter(confirmed=True))).filter(q)[:100]
-
-    j = json.dumps([{
-        'u': u.username,
-        'e': u.email,
-        'f': u.first_name,
-        'l': u.last_name,
-        'se': [a.email for a in u.secondaryemail_set.all()],
-    } for u in users])
-
-    return HttpResponse(_encrypt_site_response(site, j, site.version))
-
-
 @csrf_exempt
 def communityauth_subscribe(request, siteid):
     if 'X-pgauth-sig' not in request.headers:
