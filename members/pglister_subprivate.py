@@ -119,7 +119,8 @@ class Command(BaseCommand):
             print("Calling pglister_sync for pgarchives-private")
             result = subprocess.run(
                 [settings.PGARCHIVES_PRIVATE_PYTHON_PATH, settings.PGARCHIVES_PRIVATE_PGLISTER_SYNC_PATH],
-                capture_output=True
+                capture_output=True,
+                text=True
             )
 
             print(result.stdout)
