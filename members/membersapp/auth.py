@@ -38,7 +38,7 @@ import base64
 import json
 import socket
 import hmac
-from urllib.parse import urlencode, parse_qs, urlsplit
+from urllib.parse import urlencode, parse_qs
 import requests
 from Cryptodome.Cipher import AES
 from Cryptodome.Hash import SHA

@@ -527,29 +527,6 @@ def _encrypt_site_response(site, s, version):
         ))
 
 
-def verify_search_signature(request, site):
-    signature = request.headers.get("X-Pgauth-Sig", "")
-
-    try:
-        received = base64.b64decode(signature, validate=True)
-    except (binascii.Error, ValueError):
-        return False
-
-    message = "\n".join((
-        "GET",
-        request.path,
-        request.META.get("QUERY_STRING", "")
-    )).encode("utf-8")
-
-    key = hmac.digest(
-        base64.b64decode(site.cryptkey),
-        digest='sha512',
-    )
-
-    expected = hmac.digest(key, message, "sha512")
-    return hmac.compare_digest(expected, received)
-
-
 @csrf_exempt
 def communityauth_subscribe(request, siteid):
     if 'X-pgauth-sig' not in request.headers:
