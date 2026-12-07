@@ -8,7 +8,6 @@ urlpatterns = [
     re_path(r'^auth/(\d+)/$', membersapp.account.views.communityauth),
     re_path(r'^auth/(\d+)/logout/$', membersapp.account.views.communityauth_logout),
     re_path(r'^auth/(\d+)/consent/$', membersapp.account.views.communityauth_consent),
-    re_path(r'^auth/(\d+)/search/$', membersapp.account.views.communityauth_search),
     re_path(r'^auth/(\d+)/subscribe/$', membersapp.account.views.communityauth_subscribe),
 
     # Profile

@@ -527,36 +527,27 @@ def _encrypt_site_response(site, s, version):
         ))
 
 
-@queryparams('s', 'e', 'n', 'u')
-def communityauth_search(request, siteid):
-    # Perform a search for users. The response will be encrypted with the site
-    # key to prevent abuse, therefor we need the site.
-    site = get_object_or_404(CommunityAuthSite, pk=siteid)
+def verify_search_signature(request, site):
+    signature = request.headers.get("X-Pgauth-Sig", "")
 
-    q = Q(is_active=True)
-    if 's' in request.GET and request.GET['s']:
-        # General search term, match both name and email
-        q = q & (Q(email__icontains=request.GET['s']) | Q(first_name__icontains=request.GET['s']) | Q(last_name__icontains=request.GET['s']))
-    elif 'e' in request.GET and request.GET['e']:
-        q = q & Q(email__icontains=request.GET['e'])
-    elif 'n' in request.GET and request.GET['n']:
-        q = q & (Q(first_name__icontains=request.GET['n']) | Q(last_name__icontains=request.GET['n']))
-    elif 'u' in request.GET and request.GET['u']:
-        q = q & Q(username=request.GET['u'])
-    else:
-        raise Http404('No search term specified')
+    try:
+        received = base64.b64decode(signature, validate=True)
+    except (binascii.Error, ValueError):
+        return False
 
-    users = User.objects.prefetch_related(Prefetch('secondaryemail_set', queryset=SecondaryEmail.objects.filter(confirmed=True))).filter(q)[:100]
+    message = "\n".join((
+        "GET",
+        request.path,
+        request.META.get("QUERY_STRING", "")
+    )).encode("utf-8")
 
-    j = json.dumps([{
-        'u': u.username,
-        'e': u.email,
-        'f': u.first_name,
-        'l': u.last_name,
-        'se': [a.email for a in u.secondaryemail_set.all()],
-    } for u in users])
+    key = hmac.digest(
+        base64.b64decode(site.cryptkey),
+        digest='sha512',
+    )
 
-    return HttpResponse(_encrypt_site_response(site, j, site.version))
+    expected = hmac.digest(key, message, "sha512")
+    return hmac.compare_digest(expected, received)
 
 
 @csrf_exempt
